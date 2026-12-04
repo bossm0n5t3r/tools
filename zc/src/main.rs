@@ -1,15 +1,24 @@
+mod cli;
+mod commands;
+
 use std::env;
 
+use anyhow::Result;
 use clap::Parser;
 
-#[derive(Debug, Parser)]
-#[command(version, about = "Personal command-line toolkit")]
-struct Cli {}
+use cli::{Cli, Command};
 
-fn main() {
-    Cli::parse();
+fn main() -> Result<()> {
+    let cli = Cli::parse();
 
-    let user = env::var("USER").unwrap_or_else(|_| "world".to_string());
+    match cli.command {
+        Some(Command::Commit { model, dry_run }) => commands::commit::run(&model, dry_run),
+        None => {
+            let user = env::var("USER").unwrap_or_else(|_| "world".to_string());
 
-    println!("Hello, {user}!");
+            println!("Hello, {user}!");
+
+            Ok(())
+        }
+    }
 }
