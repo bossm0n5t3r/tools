@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 
-const DEFAULT_MODEL: &str = "github-copilot/mai-code-2-flash";
+const DEFAULT_MODEL: &str = "openai/gpt-6.2-sol";
 
 #[derive(Debug, Parser)]
 #[command(version, about = "Personal command-line toolkit")]
