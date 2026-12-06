@@ -1,4 +1,4 @@
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
@@ -50,7 +50,12 @@ pub fn run(backend: Backend, model: Option<&str>, dry_run: bool) -> Result<()> {
 
     let message = generate_message(&diff, backend, model)?;
 
-    println!("{message}");
+    if io::stdout().is_terminal() {
+        let separator = "-".repeat(72);
+        println!("{separator}\n{message}\n{separator}");
+    } else {
+        println!("{message}");
+    }
 
     if dry_run {
         return Ok(());
