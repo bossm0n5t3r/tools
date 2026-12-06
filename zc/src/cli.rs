@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 
-const DEFAULT_MODEL: &str = "openai/gpt-6.2-sol";
+use crate::backends::Backend;
 
 #[derive(Debug, Parser)]
 #[command(version, about = "Personal command-line toolkit")]
@@ -13,9 +13,13 @@ pub struct Cli {
 pub enum Command {
     /// Create an AI-powered Git commit
     Commit {
-        /// OpenCode model (provider/model)
-        #[arg(short, long, default_value = DEFAULT_MODEL)]
-        model: String,
+        /// AI backend
+        #[arg(short, long, value_enum, default_value_t)]
+        backend: Backend,
+
+        /// Override the backend's default model
+        #[arg(short, long)]
+        model: Option<String>,
 
         /// Generate a commit message without committing
         #[arg(long)]
