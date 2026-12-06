@@ -1,3 +1,5 @@
+use std::io::{self, IsTerminal};
+
 use crate::backends::Backend;
 use crate::language::Language;
 use anyhow::Result;
@@ -51,7 +53,17 @@ pub fn run(backend: Backend, model: Option<&str>, language: Language) -> Result<
         Language::En => "Write the review, including finding titles and the summary, in English.",
     };
     let prompt = format!("{PROMPT}\n{language}");
+
+    eprintln!("Reviewing changes...");
+
     let review = backend.review(&prompt, model)?;
-    println!("{review}");
+
+    if io::stdout().is_terminal() {
+        let separator = "-".repeat(72);
+        println!("{separator}\n{review}\n{separator}");
+    } else {
+        println!("{review}");
+    }
+
     Ok(())
 }
