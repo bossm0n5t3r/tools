@@ -15,4 +15,10 @@ impl Backend {
             Self::Codex => codex::generate(prompt, model),
         }
     }
+
+    pub fn review(self, prompt: &str, model: Option<&str>) -> Result<String> {
+        match self {
+            Self::Codex => codex::review(prompt, model),
+        }
+    }
 }

@@ -1,6 +1,7 @@
 mod backends;
 mod cli;
 mod commands;
+mod language;
 
 use std::env;
 
@@ -18,6 +19,11 @@ fn main() -> Result<()> {
             model,
             dry_run,
         }) => commands::commit::run(backend, model.as_deref(), dry_run),
+        Some(Command::Review {
+            backend,
+            model,
+            language,
+        }) => commands::review::run(backend, model.as_deref(), language),
         None => {
             let user = env::var("USER").unwrap_or_else(|_| "world".to_string());
 
