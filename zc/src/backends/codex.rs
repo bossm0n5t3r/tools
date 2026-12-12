@@ -4,21 +4,17 @@ use std::thread;
 
 use anyhow::{Context, Result, bail};
 
-const DEFAULT_MODEL: &str = "gpt-6.2-sol";
-
-pub fn generate(prompt: &str, model: Option<&str>) -> Result<String> {
+pub fn generate(prompt: &str, model: &str) -> Result<String> {
     run(exec_command(model), prompt)
 }
 
-pub fn review(prompt: &str, model: Option<&str>) -> Result<String> {
+pub fn review(prompt: &str, model: &str) -> Result<String> {
     let mut command = exec_command(model);
     command.arg("review");
     run(command, prompt)
 }
 
-fn exec_command(model: Option<&str>) -> Command {
-    let model = model.unwrap_or(DEFAULT_MODEL);
-
+fn exec_command(model: &str) -> Command {
     let mut command = Command::new("codex");
 
     command.args([
