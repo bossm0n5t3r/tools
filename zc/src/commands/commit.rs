@@ -1,8 +1,9 @@
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, IsTerminal};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
+use super::util::confirm;
 use crate::backends::Backend;
 
 const PROMPT: &str = r#"
@@ -61,7 +62,7 @@ pub fn run(backend: Backend, model: Option<&str>, dry_run: bool) -> Result<()> {
         return Ok(());
     }
 
-    if !confirm()? {
+    if !confirm("Create commit?")? {
         println!("Commit cancelled.");
         return Ok(());
     }
@@ -104,19 +105,6 @@ fn generate_message(diff: &str, backend: Backend, model: Option<&str>) -> Result
     }
 
     Ok(message)
-}
-
-fn confirm() -> Result<bool> {
-    print!("Create commit? [y/N] ");
-    io::stdout().flush()?;
-
-    let mut input = String::new();
-    io::stdin().read_line(&mut input)?;
-
-    Ok(matches!(
-        input.trim().to_ascii_lowercase().as_str(),
-        "y" | "yes"
-    ))
 }
 
 fn commit(message: &str) -> Result<()> {
