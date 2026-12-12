@@ -2,6 +2,7 @@ mod backends;
 mod cli;
 mod commands;
 mod language;
+mod toggle;
 
 use std::env;
 
@@ -24,6 +25,7 @@ fn main() -> Result<()> {
             model,
             language,
         }) => commands::review::run(backend, model.as_deref(), language),
+        Some(Command::TouchIdForSudo { toggle }) => commands::touch_id_for_sudo::run(toggle),
         None => {
             let user = env::var("USER").unwrap_or_else(|_| "world".to_string());
 

@@ -2,6 +2,7 @@ use clap::{Parser, Subcommand};
 
 use crate::backends::Backend;
 use crate::language::Language;
+use crate::toggle::Toggle;
 
 #[derive(Debug, Parser)]
 #[command(version, about = "Personal command-line toolkit")]
@@ -41,4 +42,33 @@ pub enum Command {
         #[arg(long, value_enum, default_value_t)]
         language: Language,
     },
+
+    /// Enable or disable Touch ID for sudo on macOS
+    TouchIdForSudo {
+        /// Set whether sudo can use Touch ID
+        #[arg(value_enum)]
+        toggle: Toggle,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn touch_id_for_sudo_requires_explicit_action() {
+        assert!(
+            Cli::try_parse_from(["zc", "touch-id-for-sudo"]).is_err(),
+            "omitting the action must not enable Touch ID implicitly"
+        );
+
+        for (action, expected) in [("enable", Toggle::Enable), ("disable", Toggle::Disable)] {
+            let cli = Cli::try_parse_from(["zc", "touch-id-for-sudo", action]).unwrap();
+            assert!(matches!(
+                cli.command,
+                Some(Command::TouchIdForSudo { toggle }) if toggle == expected
+            ));
+        }
+    }
 }
