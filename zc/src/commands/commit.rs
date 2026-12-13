@@ -3,6 +3,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
+use super::confirm_choice::ConfirmChoice;
 use super::util::confirm;
 use crate::backends::Backend;
 
@@ -51,25 +52,24 @@ pub fn run(backend: Backend, model: Option<&str>, dry_run: bool) -> Result<()> {
 
     let model = model.unwrap_or(DEFAULT_MODEL);
 
-    eprintln!("Generating commit message with {model}...");
+    let message = loop {
+        eprintln!("Generating commit message with {model}...");
+        let message = generate_message(&diff, backend, model)?;
+        print_message(&message);
 
-    let message = generate_message(&diff, backend, model)?;
+        if dry_run {
+            return Ok(());
+        }
 
-    if io::stdout().is_terminal() {
-        let separator = "-".repeat(72);
-        println!("{separator}\n{message}\n{separator}");
-    } else {
-        println!("{message}");
-    }
-
-    if dry_run {
-        return Ok(());
-    }
-
-    if !confirm("Create commit?")? {
-        println!("Commit cancelled.");
-        return Ok(());
-    }
+        match confirm("Create commit?")? {
+            ConfirmChoice::Yes => break message,
+            ConfirmChoice::No => {
+                println!("Commit cancelled.");
+                return Ok(());
+            }
+            ConfirmChoice::Retry => continue,
+        }
+    };
 
     if staged_diff()? != diff {
         bail!("Staged changes have changed. Please retry.");
@@ -109,6 +109,15 @@ fn generate_message(diff: &str, backend: Backend, model: &str) -> Result<String>
     }
 
     Ok(message)
+}
+
+fn print_message(message: &str) {
+    if io::stdout().is_terminal() {
+        let separator = "-".repeat(72);
+        println!("{separator}\n{message}\n{separator}");
+    } else {
+        println!("{message}");
+    }
 }
 
 fn commit(message: &str) -> Result<()> {
