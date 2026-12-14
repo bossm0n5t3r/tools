@@ -26,6 +26,7 @@ fn main() -> Result<()> {
             language,
         }) => commands::review::run(backend, model.as_deref(), language),
         Some(Command::TouchIdForSudo { toggle }) => commands::touch_id_for_sudo::run(toggle),
+        Some(Command::BrewUpgradeAll) => commands::brew_upgrade_all::run(),
         None => {
             let user = env::var("USER").unwrap_or_else(|_| "world".to_string());
 

@@ -49,6 +49,12 @@ pub enum Command {
         #[arg(value_enum)]
         toggle: Toggle,
     },
+
+    /// Reset Homebrew repositories and upgrade formulae and casks
+    ///
+    /// Warning: `brew update-reset` discards local commits and uncommitted
+    /// changes in Homebrew and tap repositories.
+    BrewUpgradeAll,
 }
 
 #[cfg(test)]
