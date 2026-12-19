@@ -27,6 +27,10 @@ fn main() -> Result<()> {
         }) => commands::review::run(backend, model.as_deref(), language),
         Some(Command::TouchIdForSudo { toggle }) => commands::touch_id_for_sudo::run(toggle),
         Some(Command::BrewUpgradeAll) => commands::brew_upgrade_all::run(),
+        Some(Command::SdkUpgradeAll {
+            keep_count,
+            dry_run,
+        }) => commands::sdk_upgrade_all::run(dry_run, keep_count.get()),
         None => {
             let user = env::var("USER").unwrap_or_else(|_| "world".to_string());
 

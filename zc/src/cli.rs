@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use clap::{Parser, Subcommand};
 
 use crate::backends::Backend;
@@ -55,6 +57,17 @@ pub enum Command {
     /// Warning: `brew update-reset` discards local commits and uncommitted
     /// changes in Homebrew and tap repositories.
     BrewUpgradeAll,
+
+    /// Update SDKMAN, upgrade installed SDKs, and clean up old versions
+    SdkUpgradeAll {
+        /// Number of latest versions to keep per SDK, plus the current version
+        #[arg(value_name = "VERSIONS_TO_KEEP", default_value = "3")]
+        keep_count: NonZeroUsize,
+
+        /// Show which installed versions would be removed without making changes
+        #[arg(short = 'n', long)]
+        dry_run: bool,
+    },
 }
 
 #[cfg(test)]
