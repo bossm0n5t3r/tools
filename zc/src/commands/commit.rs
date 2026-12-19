@@ -61,7 +61,7 @@ pub fn run(backend: Backend, model: Option<&str>, dry_run: bool) -> Result<()> {
             return Ok(());
         }
 
-        match confirm("Create commit?")? {
+        match confirm("Create commit?", 3)? {
             ConfirmChoice::Yes => break message,
             ConfirmChoice::No => {
                 println!("Commit cancelled.");
