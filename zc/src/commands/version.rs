@@ -11,7 +11,15 @@ pub(super) struct Version {
 }
 
 impl Version {
+    pub(super) fn major(&self) -> u64 {
+        self.major
+    }
+
     pub(super) fn parse(name: &str) -> Option<Self> {
+        Self::parse_with_raw(name, name)
+    }
+
+    pub(super) fn parse_with_raw(name: &str, raw: &str) -> Option<Self> {
         let mut release_and_build = name.splitn(2, '+');
         let release = release_and_build.next()?;
         if let Some(build) = release_and_build.next()
@@ -43,7 +51,7 @@ impl Version {
         }
 
         Some(Self {
-            raw: name.to_owned(),
+            raw: raw.to_owned(),
             major,
             minor,
             patch,
@@ -53,10 +61,14 @@ impl Version {
     }
 
     pub(super) fn compare(&self, other: &Self) -> Ordering {
+        self.compare_precedence(other)
+            .then_with(|| self.raw.cmp(&other.raw))
+    }
+
+    pub(super) fn compare_precedence(&self, other: &Self) -> Ordering {
         (self.major, self.minor, self.patch, self.revision)
             .cmp(&(other.major, other.minor, other.patch, other.revision))
             .then_with(|| self.compare_prerelease(other))
-            .then_with(|| self.raw.cmp(&other.raw))
     }
 
     fn parse_number(number: &str) -> Option<u64> {

@@ -60,7 +60,7 @@ pub enum Command {
 
     /// Update SDKMAN, upgrade installed SDKs, and clean up old versions
     SdkUpgradeAll {
-        /// Number of latest versions to keep per SDK, plus the current version
+        /// Number of latest versions to keep per SDK or Java provider and major, plus the current version
         #[arg(value_name = "VERSIONS_TO_KEEP", default_value = "3")]
         keep_count: NonZeroUsize,
 

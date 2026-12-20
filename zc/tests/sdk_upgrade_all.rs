@@ -15,6 +15,10 @@ fn run_sdk_upgrade_all(args: &[&str], answer: &str, fail_at: &str, switch_after:
                 mkdir "$dir/candidates/gradle/$version"
             done
             ln -s 8.9 "$dir/candidates/gradle/current"
+            for version in 25.0.5.1+10-tem 25.0.5.1+2-tem 25.0.4-tem 25.0.2-graalce 22.fx-zulu 21.0.12+1.1-tem 17.0.20-tem 8.0.504-amzn; do
+                mkdir -p "$dir/candidates/java/$version"
+            done
+            ln -s 25.0.4-tem "$dir/candidates/java/current"
             cat > "$dir/bin/sdkman-init.sh" <<'SH'
 printf 'init\n'
 sdk() {
@@ -58,6 +62,39 @@ fn dry_run_uses_the_requested_keep_count_without_loading_sdkman() {
 }
 
 #[test]
+fn keeps_versions_per_java_provider_and_major_and_preserves_an_older_current() {
+    let output = run_sdk_upgrade_all(&["-n", "1"], "", "", "");
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let java = concat!(
+        "[java]\n  current: 25.0.4-tem\n",
+        "  Java 25 (tem)\n    keep:    25.0.5.1+10-tem, 25.0.4-tem\n    remove:  25.0.5.1+2-tem\n",
+        "  Java 25 (graalce)\n    keep:    25.0.2-graalce\n    remove:  none\n",
+        "  Java 21 (tem)\n    keep:    21.0.12+1.1-tem\n    remove:  none\n",
+        "  Java 17 (tem)\n    keep:    17.0.20-tem\n    remove:  none\n",
+        "  Java 8 (amzn)\n    keep:    8.0.504-amzn\n    remove:  none\n",
+    );
+    assert!(stdout.contains(java), "{stdout}");
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("kept unsupported version '22.fx-zulu'"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn shows_original_java_versions_in_the_confirmation_prompt() {
+    let output = run_sdk_upgrade_all(&["1"], "n\nn", "", "");
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("Remove java versions [25.0.5.1+2-tem]? [y/N]"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("$ sdk uninstall"), "{stdout}");
+}
+
+#[test]
 fn updates_sdkman_and_continues_uninstalling_after_a_failure() {
     let output = run_sdk_upgrade_all(&[], "y", "uninstall gradle 8.11", "");
     assert!(output.status.success(), "{output:?}");
@@ -67,11 +104,12 @@ fn updates_sdkman_and_continues_uninstalling_after_a_failure() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("sdk[1] upgrade\n\nSDK cleanup\n\n[gradle]\n"),
+        stdout.contains("sdk[1] upgrade\n\nSDK cleanup\n"),
         "{stdout}"
     );
+    assert!(stdout.contains("\n[gradle]\n"), "{stdout}");
     assert!(
-        stdout.contains("Remove these 2 version(s) of gradle?"),
+        stdout.contains("Remove gradle versions [8.11, 8.10]? [y/N]"),
         "{stdout}"
     );
     assert_eq!(

@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
 use crate::commands::confirm_choice::ConfirmChoice;
+use crate::commands::java_version::JavaVersion;
 use crate::commands::util::confirm;
 use crate::commands::version::Version;
 use anyhow::{Context, Result, ensure};
@@ -45,14 +47,27 @@ fn sdk_cleanup(sdkman_dir: &Path, dry_run: bool, keep_count: usize) -> Result<()
     let candidates_dir = sdkman_dir.join("candidates");
     let candidates = get_candidates(&candidates_dir, keep_count)?;
     for candidate in candidates {
-        let kept_versions = version_names(&candidate.keep);
-        let removable_versions = version_names(&candidate.remove);
         println!("\n[{}]", candidate.name);
         println!("  current: {}", candidate.current.raw);
-        println!("  keep:    {kept_versions}");
-        println!("  remove:  {removable_versions}");
 
-        if candidate.remove.is_empty() {
+        for (key, group) in candidate.groups.iter().rev() {
+            let indent = if let VersionGroupKey::Java { major, provider } = key {
+                println!("  Java {major} ({provider})");
+                "    "
+            } else {
+                "  "
+            };
+            println!("{indent}keep:    {}", version_names(&group.keep));
+            println!("{indent}remove:  {}", version_names(&group.remove));
+        }
+
+        let removals: Vec<_> = candidate
+            .groups
+            .values()
+            .rev()
+            .flat_map(|group| &group.remove)
+            .collect();
+        if removals.is_empty() {
             println!("  nothing to remove");
             continue;
         }
@@ -63,15 +78,15 @@ fn sdk_cleanup(sdkman_dir: &Path, dry_run: bool, keep_count: usize) -> Result<()
         }
 
         let message = format!(
-            "Remove these {} version(s) of {}?",
-            candidate.remove.len(),
+            "Remove {} versions [{}]?",
             candidate.name,
+            version_names(removals.iter().copied()),
         );
 
         match confirm(&message, 2)? {
             ConfirmChoice::Yes => {
                 let current_link = candidates_dir.join(&candidate.name).join("current");
-                for version in &candidate.remove {
+                for version in removals {
                     match fs::read_link(&current_link) {
                         Ok(target) if target == candidate.current_target => {}
                         Ok(target) => {
@@ -130,7 +145,7 @@ fn get_candidates(candidates_dir: &Path, keep_count: usize) -> Result<Vec<Candid
         .with_context(|| format!("Cannot read {}", candidates_dir.display()))?;
     let mut candidates = Vec::new();
 
-    'candidate: for entry in entries {
+    for entry in entries {
         let entry = entry?;
         if !entry.file_type()?.is_dir() {
             continue;
@@ -140,13 +155,9 @@ fn get_candidates(candidates_dir: &Path, keep_count: usize) -> Result<Vec<Candid
             .file_name()
             .into_string()
             .map_err(|name| anyhow::anyhow!("Invalid candidate name: {name:?}"))?;
-        if name == "java" {
-            println!("\n[java]\n  skipped: Java requires cleanup by major version");
-            continue;
-        }
 
         let path = entry.path();
-        let mut versions = Vec::new();
+        let mut raw_versions = Vec::new();
 
         for version in fs::read_dir(&path)? {
             let version = version?;
@@ -158,16 +169,20 @@ fn get_candidates(candidates_dir: &Path, keep_count: usize) -> Result<Vec<Candid
                 .file_name()
                 .into_string()
                 .map_err(|name| anyhow::anyhow!("Invalid version name: {name:?}"))?;
-            let Some(version) = Version::parse(&version_name) else {
-                eprintln!("[{name}]\n  skipped: unsupported version '{version_name}'");
-                continue 'candidate;
-            };
-            versions.push(version);
+            raw_versions.push(version_name);
         }
 
-        if versions.is_empty() {
+        if raw_versions.is_empty() {
             continue;
         }
+
+        let versions = match sorted_version_groups(&name, &raw_versions) {
+            Ok(versions) => versions,
+            Err(version_name) => {
+                eprintln!("[{name}]\n  skipped: unsupported version '{version_name}'");
+                continue;
+            }
+        };
 
         let target = match fs::read_link(path.join("current")) {
             Ok(target) => target,
@@ -183,7 +198,8 @@ fn get_candidates(candidates_dir: &Path, keep_count: usize) -> Result<Vec<Candid
         };
 
         let Some(current) = versions
-            .iter()
+            .values()
+            .flatten()
             .find(|version| version.raw == current_raw)
             .cloned()
         else {
@@ -191,15 +207,15 @@ fn get_candidates(candidates_dir: &Path, keep_count: usize) -> Result<Vec<Candid
             continue;
         };
 
-        let mut keep = Vec::new();
-        let mut remove = Vec::new();
-        versions.sort_unstable_by(|left, right| right.compare(left));
-
-        for (index, version) in versions.into_iter().enumerate() {
-            if index < keep_count || version.raw == current.raw {
-                keep.push(version);
-            } else {
-                remove.push(version);
+        let mut groups = BTreeMap::<_, VersionGroup>::new();
+        for (key, versions) in versions {
+            let group = groups.entry(key).or_default();
+            for (index, version) in versions.into_iter().enumerate() {
+                if index < keep_count || version.raw == current.raw {
+                    group.keep.push(version);
+                } else {
+                    group.remove.push(version);
+                }
             }
         }
 
@@ -207,32 +223,82 @@ fn get_candidates(candidates_dir: &Path, keep_count: usize) -> Result<Vec<Candid
             name,
             current,
             current_target: target,
-            keep,
-            remove,
+            groups,
         });
     }
 
     Ok(candidates)
 }
 
+fn sorted_version_groups<'a>(
+    candidate_name: &str,
+    raw_versions: &'a [String],
+) -> Result<BTreeMap<VersionGroupKey, Vec<Version>>, &'a str> {
+    if candidate_name != "java" {
+        let mut versions: Vec<_> = raw_versions
+            .iter()
+            .map(|raw| Version::parse(raw).ok_or(raw.as_str()))
+            .collect::<Result<_, _>>()?;
+        versions.sort_unstable_by(|left, right| right.compare(left));
+        return Ok(BTreeMap::from([(VersionGroupKey::Sdk, versions)]));
+    }
+
+    let mut java_groups = BTreeMap::<_, Vec<JavaVersion<'_>>>::new();
+    for raw in raw_versions {
+        let Some(java) = JavaVersion::parse(raw) else {
+            eprintln!("[java]\n  kept unsupported version '{raw}'");
+            continue;
+        };
+        java_groups
+            .entry((java.version.major(), java.provider))
+            .or_default()
+            .push(java);
+    }
+
+    Ok(java_groups
+        .into_iter()
+        .map(|((major, provider), mut versions)| {
+            versions.sort_unstable_by(|left, right| right.compare(left));
+            (
+                VersionGroupKey::Java {
+                    major,
+                    provider: provider.to_owned(),
+                },
+                versions.into_iter().map(|java| java.version).collect(),
+            )
+        })
+        .collect())
+}
+
 struct Candidate {
     name: String,
     current: Version,
     current_target: PathBuf,
+    groups: BTreeMap<VersionGroupKey, VersionGroup>,
+}
+
+#[derive(Eq, Ord, PartialEq, PartialOrd)]
+enum VersionGroupKey {
+    Sdk,
+    Java { major: u64, provider: String },
+}
+
+#[derive(Default)]
+struct VersionGroup {
     keep: Vec<Version>,
     remove: Vec<Version>,
 }
 
-fn version_names(versions: &[Version]) -> String {
-    if versions.is_empty() {
-        return "none".to_owned();
-    }
-
-    versions
-        .iter()
+fn version_names<'a>(versions: impl IntoIterator<Item = &'a Version>) -> String {
+    let names: Vec<_> = versions
+        .into_iter()
         .map(|version| version.raw.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
+        .collect();
+    if names.is_empty() {
+        "none".to_owned()
+    } else {
+        names.join(", ")
+    }
 }
 
 fn remove_candidate(sdkman_dir: &Path, candidate_name: &str, version: &Version) -> Result<()> {
