@@ -1,7 +1,7 @@
-use std::io::Write;
-use std::process::{Command, Stdio};
-use std::thread;
+use std::process::Command;
 
+use crate::backends::Backend::Pi;
+use crate::backends::process::run_with_prompt;
 use anyhow::{Context, Result, bail};
 
 pub fn generate(prompt: &str, model: Option<&str>) -> Result<String> {
@@ -66,34 +66,6 @@ fn git_output(subcommand: &str, args: &[&str]) -> Result<String> {
         .to_owned())
 }
 
-fn run(mut command: Command, prompt: &str) -> Result<String> {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("Failed to execute pi")?;
-
-    let mut stdin = child.stdin.take().context("Failed to open pi stdin")?;
-
-    let (output, write_result) = thread::scope(|scope| {
-        let writer = scope.spawn(move || stdin.write_all(prompt.as_bytes()));
-        let output = child.wait_with_output();
-        (output, writer.join())
-    });
-    let output = output.context("Failed to read pi output")?;
-
-    if !output.status.success() {
-        bail!(
-            "Pi failed ({}): {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-
-    write_result
-        .map_err(|_| anyhow::anyhow!("Pi prompt writer panicked"))?
-        .context("Failed to write pi prompt")?;
-
-    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+fn run(command: Command, prompt: &str) -> Result<String> {
+    run_with_prompt(command, prompt, format!("{:?}", Pi).as_str())
 }
