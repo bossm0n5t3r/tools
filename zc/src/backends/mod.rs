@@ -1,4 +1,5 @@
 mod codex;
+mod pi;
 
 use anyhow::Result;
 use clap::ValueEnum;
@@ -7,18 +8,35 @@ use clap::ValueEnum;
 pub enum Backend {
     #[default]
     Codex,
+    Pi,
 }
 
 impl Backend {
-    pub fn generate(self, prompt: &str, model: &str) -> Result<String> {
+    pub fn generate_model(self, model: Option<&str>) -> Option<&str> {
+        model.or(match self {
+            Self::Codex => Some(codex::GENERATE_DEFAULT_MODEL),
+            Self::Pi => None,
+        })
+    }
+
+    pub fn review_model(self, model: Option<&str>) -> Option<&str> {
+        model.or(match self {
+            Self::Codex => Some(codex::REVIEW_DEFAULT_MODEL),
+            Self::Pi => None,
+        })
+    }
+
+    pub fn generate(self, prompt: &str, model: Option<&str>) -> Result<String> {
         match self {
-            Self::Codex => codex::generate(prompt, model),
+            Self::Codex => codex::generate(prompt, model.unwrap_or(codex::GENERATE_DEFAULT_MODEL)),
+            Self::Pi => pi::generate(prompt, model),
         }
     }
 
-    pub fn review(self, prompt: &str, model: &str) -> Result<String> {
+    pub fn review(self, prompt: &str, model: Option<&str>) -> Result<String> {
         match self {
-            Self::Codex => codex::review(prompt, model),
+            Self::Codex => codex::review(prompt, model.unwrap_or(codex::REVIEW_DEFAULT_MODEL)),
+            Self::Pi => pi::review(prompt, model),
         }
     }
 }

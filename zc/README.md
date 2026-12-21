@@ -18,7 +18,7 @@ zc --help
 
 ## Git 작업
 
-`commit`과 `review`를 사용하려면 `git`과 `codex`가 `PATH`에 있어야 합니다. Codex CLI 인증을 마친 뒤 작업할 Git 저장소에서 실행하세요.
+`commit`과 `review`를 사용하려면 `git`과 사용할 AI CLI (`codex` 또는 `pi`)가 `PATH`에 있어야 합니다. 해당 CLI 인증을 마친 뒤 작업할 Git 저장소에서 실행하세요.
 
 ### 커밋 메시지 작성
 
@@ -27,7 +27,7 @@ git add README.md
 zc commit --dry-run
 ```
 
-`--dry-run`은 스테이징한 변경 사항을 Codex에 전달해 영어로 된 Conventional Commits 형식의 메시지를 생성하고 출력합니다. 스테이징한 변경 사항이 없으면 중단합니다.
+`--dry-run`은 스테이징한 변경 사항을 선택한 백엔드에 전달해 영어로 된 Conventional Commits 형식의 메시지를 생성하고 출력합니다. 스테이징한 변경 사항이 없으면 중단합니다.
 
 실제로 커밋하려면 `zc commit`을 실행하세요. 메시지를 새로 생성한 뒤 `Create commit? [y/r/N]`에서 선택을 기다립니다.
 
@@ -46,33 +46,38 @@ zc review
 zc review --language en
 ```
 
-Codex에 스테이징 여부와 관계없이 현재 변경 사항과 Git이 아직 추적하지 않는 파일까지 검토하도록 요청합니다.
+선택한 백엔드에 스테이징 여부와 관계없이 현재 변경 사항과 Git이 아직 추적하지 않는 파일까지 검토하도록 요청합니다.
 
 결과에는 우선순위(P0~P3)별 문제와 수정 제안, 요약이 포함됩니다. 기본 언어는 한국어 (`ko`)이며 `--language en`으로 영어를 선택할 수 있습니다.
 
 ### 공통 옵션
 
-두 명령 모두 Codex를 읽기 전용 샌드박스에서 실행합니다. `-b`, `--backend`로 지정할 수 있는 백엔드는 현재 기본값인 `codex`뿐입니다.
+`-b`, `--backend`로 백엔드를 선택할 수 있으며 기본값은 `codex`입니다.
+Codex는 두 명령 모두 읽기 전용 샌드박스에서 실행합니다.
+Pi는 일회성 출력 모드로 실행하며 세션을 저장하지 않습니다. 두 명령 모두 확장과 MCP를 비활성화합니다.
+커밋 메시지 생성에서는 도구 사용을 비활성화하고,
+리뷰에서는 `read`, `grep`, `find`, `ls`만 허용해 파일 변경이나 셸 실행을 차단합니다.
 
 다른 모델을 사용하려면 `-m` 또는 `--model`로 모델 이름을 지정하세요.
 
-| 명령        | 기본 모델       |
-|-------------|-----------------|
-| `zc commit` | `gpt-6.3-astra` |
-| `zc review` | `gpt-6.2-sol`   |
+| 명령        | Codex 기본 모델 | Pi 기본 모델 |
+|-------------|-----------------|--------------|
+| `zc commit` | `gpt-6.3-astra` | Pi 설정 사용 |
+| `zc review` | `gpt-6.2-sol`   | Pi 설정 사용 |
 
 ## 여러 AI 에이전트를 지원하기 위한 확장 설계
 
 [Backend](src/backends/mod.rs) 열거형은 커밋 메시지 생성과 코드 리뷰를 위한 두 메서드 `generate`와 `review`를 제공합니다.
 각 메서드는 `--backend`로 선택한 에이전트의 모듈에 작업을 전달합니다.
 
-현재 지원하는 에이전트는 Codex입니다. 점선은 같은 구조로 추가할 수 있는 백엔드의 예입니다.
+현재 지원하는 에이전트는 Codex와 Pi입니다. 점선은 같은 구조로 추가할 수 있는 백엔드의 예입니다.
 
 ```mermaid
 flowchart LR
     Commit["zc commit"] -->|generate| Backend["Backend"]
     Review["zc review"] -->|review| Backend
     Backend --> Codex["Codex"]
+    Backend --> Pi["Pi"]
     Backend -.-> A["추가 에이전트 A"]
     Backend -.-> B["추가 에이전트 B"]
 ```
@@ -84,7 +89,8 @@ flowchart LR
   - `zc`는 제목이 비어 있거나 72자를 초과하면 메시지를 거부합니다.
   - 사용자가 승인하면 스테이징한 변경 사항을 다시 비교하고, 처음과 같을 때만 `zc`가 직접 `git commit`을 실행합니다.
 - **[리뷰](src/commands/review.rs)** — `zc`는 리뷰 기준과 출력 언어를 담은 프롬프트를 `Backend::review`에 전달합니다.
-  - 에이전트가 현재 작업 디렉터리에서 변경 사항과 주변 코드를 직접 조사합니다.
+  - Codex는 현재 작업 디렉터리의 변경 사항을 읽기 전용 샌드박스에서 직접 조사합니다.
+  - Pi 백엔드는 Git 상태와 스테이징 및 비스테이징 diff를 프롬프트에 추가합니다. UTF-8로 해석할 수 없는 바이트는 대체 문자로 표시합니다. Pi는 파일 읽기 도구로 주변 코드와 추적되지 않는 파일을 확인할 수 있습니다.
   - `zc`는 반환된 Markdown을 그대로 출력합니다.
 
 ### 에이전트별로 구현하는 로직
@@ -95,6 +101,9 @@ flowchart LR
 - [Codex 백엔드](src/backends/codex.rs)는 메시지 생성에 `codex exec`, 리뷰에 `codex exec review`를 사용합니다.
   두 작업 모두 `--sandbox read-only`, `--ask-for-approval never`, `--ephemeral` 옵션으로 실행합니다.
   이 설정은 Codex 프로세스에 적용되며, 커밋 전 사용자 확인은 `zc`가 별도로 처리합니다.
+- [Pi 백엔드](src/backends/pi.rs)는 `pi --print --no-session --no-extensions --no-mcp`로 실행하고 프롬프트를 표준 입력으로 전달합니다.
+  커밋 메시지 생성에서는 `--no-tools`를 추가해 도구 사용을 막고,
+  리뷰에서는 `--tools read,grep,find,ls`로 읽기 전용 조사만 허용합니다.
 
 프롬프트는 표준 입력으로 전달합니다. 프로세스가 성공하면 표준 출력의 앞뒤 공백을 제거해 반환하고,
 실패하면 종료 상태와 표준 오류를 함께 보고합니다.
@@ -102,11 +111,11 @@ flowchart LR
 ### 새 백엔드 추가하기
 
 1. [src/backends](src/backends)에 에이전트별 모듈을 만들고 `generate`와 `review`를 구현합니다.
-   두 함수 모두 `prompt: &str`과 `model: &str`을 받아 `anyhow::Result<String>`을 반환합니다.
+   두 함수 모두 프롬프트와 선택적 모델을 받아 `anyhow::Result<String>`을 반환합니다.
 2. [src/backends/mod.rs](src/backends/mod.rs)에 모듈과 `Backend` 열거형의 새 항목을 추가하고 두 메서드의 `match` 분기를 연결합니다.
    CLI는 `clap::ValueEnum`을 통해 새 항목을 `--backend`의 선택지로 인식합니다.
-3. 새 에이전트의 기본 모델이 다르면 현재 각 명령에 정의된 `DEFAULT_MODEL`을 백엔드와 작업별로 선택하도록 변경합니다.
-   사용자가 지정한 `--model`을 우선합니다.
+3. 기본 모델은 백엔드와 작업별로 선택합니다. 사용자가 지정한 `--model`을 우선하며,
+   기본값이 없으면 에이전트 자체 설정을 사용합니다.
 4. 테스트에서 프롬프트와 모델 전달, 리뷰의 읽기 전용 실행, 프로세스 실패 처리, 승인 전 커밋 방지를 확인합니다.
 
 ## macOS에서 sudo에 Touch ID 사용하기

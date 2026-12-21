@@ -4,6 +4,9 @@ use std::thread;
 
 use anyhow::{Context, Result, bail};
 
+pub const GENERATE_DEFAULT_MODEL: &str = "gpt-6.3-astra";
+pub const REVIEW_DEFAULT_MODEL: &str = "gpt-6.2-sol";
+
 pub fn generate(prompt: &str, model: &str) -> Result<String> {
     run(exec_command(model), prompt)
 }
