@@ -52,8 +52,9 @@ pub fn run(backend: Backend, model: Option<&str>, dry_run: bool) -> Result<()> {
 
     let message = loop {
         eprintln!(
-            "Generating commit message with {}...",
-            model.unwrap_or("backend default model")
+            "Generating commit message with {} [{:?}]...",
+            model.unwrap_or("backend default model"),
+            backend
         );
         let message = generate_message(&diff, backend, model)?;
         print_message(&message);
