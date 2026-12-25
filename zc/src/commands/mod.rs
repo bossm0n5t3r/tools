@@ -1,6 +1,7 @@
 pub mod brew_upgrade_all;
 pub mod commit;
 mod confirm_choice;
+pub mod gradle_wrapper;
 mod java_version;
 pub mod review;
 pub mod sdk_upgrade_all;

@@ -28,6 +28,9 @@ fn main() -> Result<()> {
             language,
         }) => commands::review::run(backend, model.as_deref(), language),
         Some(Command::TouchIdForSudo { toggle }) => commands::touch_id_for_sudo::run(toggle),
+        Some(Command::GradleWrapper { gradle_version }) => {
+            commands::gradle_wrapper::run(&gradle_version)
+        }
         Some(Command::BrewUpgradeAll) => commands::brew_upgrade_all::run(),
         Some(Command::SdkUpgradeAll {
             keep_count,

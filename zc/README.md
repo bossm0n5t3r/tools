@@ -8,6 +8,7 @@
 - 에이전트별 커밋 메시지 생성
 - 에이전트별 코드 리뷰
 - macOS의 Touch ID 설정
+- Gradle wrapper 업데이트
 - Homebrew 일괄 업데이트
 - SDKMAN 업데이트, 설치된 SDK 업그레이드 및 이전 버전 정리
 - 릴리즈 태그 생성
@@ -173,6 +174,18 @@ zc touch-id-for-sudo enable
 끄려면 `zc touch-id-for-sudo disable`을 실행하세요. 설정을 변경할 때는 관리자 권한이 필요합니다.
 
 Apple의 기본 템플릿을 기준으로 `/etc/pam.d/sudo_local`의 Touch ID 규칙을 변경하며, 사용자 정의 설정이 있으면 덮어쓰지 않고 중단합니다.
+
+## Gradle wrapper 업데이트
+
+`gradlew`가 실행 가능한 프로젝트 디렉터리에서 실행하세요.
+
+```sh
+zc gradle-wrapper
+zc gradle-wrapper 8.14
+```
+
+`./gradlew :wrapper --gradle-version <버전>`과 `./gradlew :wrapper`를 순서대로 실행합니다.
+버전을 생략하면 `latest`를 사용하고, 첫 번째 명령이 실패하면 두 번째 명령은 실행하지 않습니다.
 
 ## Homebrew 일괄 업데이트
 

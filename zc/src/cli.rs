@@ -54,6 +54,13 @@ pub enum Command {
         toggle: Toggle,
     },
 
+    /// Update or regenerate the Gradle wrapper
+    GradleWrapper {
+        /// Gradle version to use
+        #[arg(value_name = "GRADLE_VERSION", default_value = "latest")]
+        gradle_version: String,
+    },
+
     /// Reset Homebrew repositories and upgrade formulae and casks
     ///
     /// Warning: `brew update-reset` discards local commits and uncommitted
